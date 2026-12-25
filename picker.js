@@ -13,13 +13,13 @@ const Picker = (() => {
   // "Crime / Drama" is a crime show, not an emotional drama: when the first genre
   // is a dark one, the title doesn't count as chill or drama.
   const MOODS = [
-    { id: "any", label: "Any mood", test: () => true },
-    { id: "thriller", label: "Thriller", says: "thriller and crime", test: (t) => /crime|thriller|mystery|horror|\bspy\b|psychological/i.test(t.genre) },
-    { id: "chill", label: "Chill", says: "chill, comedy and romance", test: (t) => /comedy|romance|sitcom|slice of life|family/i.test(t.genre) && !DARK_LEAD.test(t.genre) },
-    { id: "action", label: "Action", says: "action and sci-fi", test: (t) => /action|sci-?fi|adventure|superhero|mecha|martial arts/i.test(t.genre) },
-    { id: "drama", label: "Drama", says: "emotional drama", test: (t) => /drama|\bwar\b/i.test(t.genre) && !DARK_LEAD.test(t.genre) },
+    { id: "thriller", feel: "Gripped", genres: "thriller, crime", test: (t) => /crime|thriller|mystery|horror|\bspy\b|psychological/i.test(t.genre) },
+    { id: "chill", feel: "Cheered up", genres: "comedy, romance", test: (t) => /comedy|romance|sitcom|slice of life|family/i.test(t.genre) && !DARK_LEAD.test(t.genre) },
+    { id: "action", feel: "Fired up", genres: "action, sci-fi", test: (t) => /action|sci-?fi|adventure|superhero|mecha|martial arts/i.test(t.genre) },
+    { id: "drama", feel: "Moved", genres: "emotional drama", test: (t) => /drama|\bwar\b/i.test(t.genre) && !DARK_LEAD.test(t.genre) },
     // The anime tab never says "Animation" in its genre, but all of it is.
-    { id: "animation", label: "Animation", says: "animation", test: (t) => t.type === "Anime" || /animation|anime/i.test(t.genre) },
+    { id: "animation", feel: "Enchanted", genres: "animation", test: (t) => t.type === "Anime" || /animation|anime/i.test(t.genre) },
+    { id: "any", feel: "Surprise me", genres: "any mood", test: () => true },
   ];
 
   const clean = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
@@ -39,12 +39,12 @@ const Picker = (() => {
   }
 
   function pool(titles, type, moodId) {
-    const mood = MOODS.find((m) => m.id === moodId) || MOODS[0];
+    const mood = MOODS.find((m) => m.id === moodId);
     return titles.filter((t) => (type === "All" || t.type === type) && mood.test(t));
   }
 
-  // The mood a title itself belongs to, for its colours.
-  const moodOf = (t) => (MOODS.slice(1).find((m) => m.test(t)) || MOODS[0]).id;
+  // The first mood a title belongs to, for its colour. "any" is last and always matches.
+  const moodOf = (t) => MOODS.find((m) => m.test(t)).id;
 
   // No repeats until everything that fits has come up once.
   function pick(fits, seen, current, random = Math.random) {
