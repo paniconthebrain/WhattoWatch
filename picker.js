@@ -25,7 +25,7 @@ const Picker = (() => {
   const clean = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 
   // Columns are found by header name, so reordering them in the sheet is safe.
-  function parse(values, type) {
+  function rows(values, type) {
     const head = (values[0] || []).map((h) => clean(h).toLowerCase());
     const col = (name) => head.indexOf(name);
     const at = { title: col("title"), year: col("year"), genre: col("genre"), status: col("status"), note: col("notes") };
@@ -35,8 +35,10 @@ const Picker = (() => {
       for (const k in at) t[k] = at[k] < 0 ? "" : clean(row[at[k]]);
       t.key = [type, t.title, t.year].join("|");
       return t;
-    }).filter((t) => t.title && ELIGIBLE.has(t.status.toLowerCase()));
+    }).filter((t) => t.title);
   }
+  const left = (t) => ELIGIBLE.has(t.status.toLowerCase());
+  const parse = (values, type) => rows(values, type).filter(left);
 
   function pool(titles, type, moodId) {
     const mood = MOODS.find((m) => m.id === moodId);
@@ -59,6 +61,6 @@ const Picker = (() => {
     return t;
   }
 
-  return { TABS, MOODS, parse, pool, moodOf, pick };
+  return { TABS, MOODS, rows, left, parse, pool, moodOf, pick };
 })();
 if (typeof module !== "undefined") module.exports = Picker;

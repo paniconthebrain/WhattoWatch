@@ -1,2 +1,10 @@
 # Holds the sheet ID. This repository is public, so it stays out of git.
 config.js
+
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+*.keystore
+*.jks
+*.apk

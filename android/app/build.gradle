@@ -1,0 +1,45 @@
+plugins { id "com.android.application" }
+
+// The signing key stays out of git. Point these at it to build an update that installs over the old version.
+def keyFile = System.getenv("WTW_KEYSTORE")
+
+android {
+    namespace "io.github.paniconthebrain.whattowatch"
+    compileSdk 35
+    defaultConfig {
+        applicationId "io.github.paniconthebrain.whattowatch"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (keyFile) release {
+            storeFile file(keyFile)
+            storePassword System.getenv("WTW_KEYSTORE_PASSWORD")
+            keyAlias "whattowatch"
+            keyPassword System.getenv("WTW_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release { if (keyFile) signingConfig signingConfigs.release }
+    }
+    testOptions { unitTests { includeAndroidResources = true } }
+    sourceSets.main.assets.srcDir "$buildDir/shared"
+}
+
+// picker.js is the same file the Claude version uses.
+tasks.register("sharedAssets", Copy) {
+    from "../../picker.js"
+    into "$buildDir/shared"
+}
+tasks.named("preBuild") { dependsOn "sharedAssets" }
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.14.1"
+}

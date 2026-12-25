@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What to watch today</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.themoviedb.org https://graphql.anilist.co https://script.google.com https://script.googleusercontent.com; img-src 'self' https://image.tmdb.org https://s4.anilist.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header>
+    <h1>How do you want to feel tonight?</h1>
+    <fieldset id="sources"><legend>Where from</legend></fieldset>
+    <fieldset id="types"><legend>Type</legend></fieldset>
+  </header>
+  <div id="bands"></div>
+  <footer>
+    <p id="status" role="status"></p>
+    <button id="reload" type="button">Reload my list</button>
+    <button id="settings" type="button">Settings</button>
+  </footer>
+</main>
+
+<section id="pick" aria-label="Your pick" hidden>
+  <p id="feel"></p>
+  <div id="card" aria-live="polite">
+    <div id="top"><img id="poster" alt="" hidden><div>
+      <p id="kind"></p>
+      <p id="why" hidden></p>
+    </div></div>
+    <h2 id="title" tabindex="-1"></h2>
+    <p id="genre"></p>
+    <p id="note" hidden><b></b><span></span></p>
+  </div>
+  <div id="actions">
+    <button id="add" class="big line" type="button" hidden>Add to my list</button>
+    <button id="spin" class="big" type="button">Spin again</button>
+    <button id="back" type="button">Change how I feel</button>
+  </div>
+</section>
+
+<section id="setup" aria-label="Settings" hidden>
+  <h2>Connect your list and the free services</h2>
+  <form id="form" autocomplete="off">
+    <label for="link">Link to my sheet</label>
+    <p>The web app link you got from Apps Script in your Google Sheet. Keep it private.</p>
+    <input id="link" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false">
+    <label for="key">TMDB key, for new movies and series</label>
+    <p>Free, from themoviedb.org under Settings, API. New anime works without it.</p>
+    <input id="key" type="text" placeholder="Paste the key" spellcheck="false" autocapitalize="off">
+    <p id="result" role="status"></p>
+    <button id="save" class="big" type="submit">Save and check</button>
+  </form>
+  <button id="later" type="button">Not now</button>
+  <p id="credits">Movies and series: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Anime: AniList.</p>
+</section>
+<script src="picker.js"></script>
+<script src="suggest.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
