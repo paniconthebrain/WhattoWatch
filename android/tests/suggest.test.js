@@ -36,7 +36,7 @@ test("a crime show doesn't come up as an emotional drama", async () => {
   assert.deepEqual((await drain("Movie", "drama")).map((c) => c.title), ["Weepy"]);
 });
 test("anime: no key needed, no later seasons of what you have, no adult titles", async () => {
-  serve(() => ({ status: 404, body: { errors: [1], data: { m0: { recommendations: { nodes: [anime(1, "Monster", ["Thriller"]), anime(2, "Death Note Season 2", ["Thriller"]), anime(3, "X", ["Thriller"], { isAdult: true }), { mediaRecommendation: null }] } }, Page: { media: [] } } } }));
+  serve(() => ({ status: 404, body: { errors: [1], data: { m0: { recommendations: { nodes: [anime(1, "Monster", ["Thriller"]), anime(2, "Death Note Season 2", ["Thriller"]), anime(3, "X", ["Thriller"], { isAdult: true }), anime(4, "Part Two", ["Thriller"], { relations: { edges: [{ relationType: "PREQUEL", node: { type: "ANIME" } }] } }), { mediaRecommendation: null }] } }, Page: { media: [] } } } }));
   Suggest.setup({ key: "", shown: [], library: [row("Anime", "Death Note", "Thriller / Mystery")] });
   const got = await drain("All", "thriller");
   assert.deepEqual(got.map((c) => c.title), ["Monster"]);

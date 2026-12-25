@@ -28,7 +28,13 @@ android {
     buildTypes {
         release { if (keyFile) signingConfig signingConfigs.release }
     }
-    testOptions { unitTests { includeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            // A mirror for Robolectric's downloads, where Maven Central is unreachable.
+            all { if (System.getenv("ROBOLECTRIC_REPO")) systemProperty "robolectric.dependency.repo.url", System.getenv("ROBOLECTRIC_REPO") }
+        }
+    }
     sourceSets.main.assets.srcDir "$buildDir/shared"
 }
 

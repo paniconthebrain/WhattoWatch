@@ -10,7 +10,7 @@ const Suggest = (() => {
     Series: { thriller: "80|9648", chill: "35", action: "10759|10765", drama: "18", animation: "16" },
     Anime: { thriller: ["Thriller", "Mystery", "Psychological"], chill: ["Comedy", "Romance", "Slice of Life"], action: ["Action", "Sci-Fi", "Adventure"], drama: ["Drama"] },
   };
-  const MEDIA = "id title{romaji english} synonyms format countryOfOrigin startDate{year} genres averageScore popularity description(asHtml:false) coverImage{extraLarge} isAdult";
+  const MEDIA = "id title{romaji english} synonyms format countryOfOrigin startDate{year} genres averageScore popularity description(asHtml:false) coverImage{extraLarge} isAdult relations{edges{relationType node{type}}}";
 
   const plain = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^the /, "");
   const DARK = /^(Crime|Thriller|Horror)$/;
@@ -50,6 +50,8 @@ const Suggest = (() => {
   }
   function fromAnilist(m, why) {
     if (!m || m.isAdult || m.countryOfOrigin !== "JP" || !["TV", "MOVIE", "ONA", "OVA", "TV_SHORT"].includes(m.format) || (m.averageScore || 0) < 68 || (m.popularity || 0) < 5000) return null;
+    // A later season or a sequel film makes no sense before the first one.
+    if (m.relations?.edges?.some((e) => e.relationType === "PREQUEL" && e.node?.type === "ANIME")) return null;
     const text = String(m.description || "").replace(/<[^>]*>/g, " ").replace(/\(Source:[^)]*\)/gi, "").replace(/\s+/g, " ").trim();
     return make("Anime", "a" + m.id, m.title.english || m.title.romaji, [m.title.romaji, ...(m.synonyms || [])], String(m.startDate?.year || ""),
       m.genres || [], m.averageScore / 10, text, m.coverImage?.extraLarge || "", why);
@@ -66,7 +68,7 @@ const Suggest = (() => {
       if (t.type !== c.type) return false;
       const mine = plain(t.title);
       // Sequels and later seasons of an anime you have aren't new: "Attack on Titan Season 2".
-      return c.names.some((n) => n === mine || (c.type === "Anime" && mine.length > 3 && n.startsWith(mine + " ")));
+      return c.names.some((n) => n === mine || (c.type === "Anime" && ((mine.length > 3 && n.startsWith(mine + " ")) || (mine.length > 9 && n.endsWith(" " + mine)))));
     });
   }
   // Watched titles, with favourites and rewatches counting for more and disliked ones left out.
