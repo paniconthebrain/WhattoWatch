@@ -12,7 +12,7 @@ Tabs `MovieWatchlist`, `SeriesWatchlist` and `AnimeWatchlist`, with headings Tit
 
 - `index.html`, `style.css`: the page
 - `picker.js`: which rows count, what each mood means, how a title is chosen
-- `art.js`: the light behind each title, coloured by mood
+- `art.js`: the window scene, whose sky and weather follow the title's mood
 - `app.js`: reading the sheet and drawing the pick
 - `config.js`: your sheet ID, not in git (copy `config.example.js`)
 

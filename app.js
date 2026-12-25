@@ -23,7 +23,7 @@
   function show(title, genre = "", kind = "", note = "") {
     $("title").textContent = title;
     const longest = Math.max(...title.split(/\s+/).map((w) => w.length));
-    const size = Math.min(title.length > 42 ? 36 : title.length > 22 ? 44 : 60, 600 / longest);
+    const size = Math.min(title.length > 42 ? 28 : title.length > 22 ? 34 : 44, 500 / longest);
     $("title").style.setProperty("--size", Math.max(24, size) + "px");
     $("genre").textContent = genre;
     $("kind").textContent = kind;
