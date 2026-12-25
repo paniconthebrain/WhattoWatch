@@ -1,0 +1,56 @@
+/* One dark, warm palette in both themes. art.js sets --ground to suit the title's mood. */
+@property --ground{syntax:"<color>";inherits:true;initial-value:#17100e}
+:root{color-scheme:dark;--text:#fbf4ee;--soft:#d3c4ba;--glass:rgb(255 244 235/.09);--line:rgb(255 244 235/.16);--dark:#1c1210;transition:--ground .6s ease}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+html{background:var(--ground)}
+body{margin:0;color:var(--text);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+p,h1,h2{margin:0}
+
+#art{position:absolute;inset:0 0 auto;width:100%;height:max(68%,440px);transition:opacity .3s ease;
+  -webkit-mask-image:linear-gradient(#000 48%,transparent);mask-image:linear-gradient(#000 48%,transparent)}
+main{position:relative;min-height:100%;display:flex;flex-direction:column;padding:18px 20px calc(10px + env(safe-area-inset-bottom,0px))}
+h1{font-size:15px;font-weight:500}
+
+#board{flex:1 0 auto;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:10px;padding:28px 0 24px;transition:opacity .28s ease,transform .28s ease;text-shadow:0 1px 3px rgb(0 0 0/.4),0 0 22px var(--ground),0 0 44px var(--ground)}
+#title{max-width:100%;font:400 var(--size,48px)/1.04 "Hedvig Letters Serif",Georgia,serif;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:break-word}
+#kind{font-weight:600}
+#genre{color:#eadfd7}
+#note{max-width:34em;padding-top:10px;border-top:1px solid var(--line)}
+#note::before{content:"Your note: ";color:var(--soft)}
+#fix{min-height:46px;margin-top:8px;padding:0 22px;border-radius:12px;background:var(--text);color:var(--dark);font-weight:600;text-shadow:none}
+.turning #board{opacity:0;transform:translateY(10px)}
+.turning #art{opacity:.25}
+
+#controls{display:grid;gap:10px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-auto-rows:46px}
+legend{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+label{position:relative;cursor:pointer}
+label input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+label span{height:100%;display:grid;place-items:center;border-radius:12px;color:var(--soft);transition:background .2s,color .2s}
+#types{grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+#types span{border-radius:0;border-bottom:2px solid transparent}
+#types input:checked+span{color:var(--text);font-weight:600;border-color:var(--text)}
+#moods{grid-template-columns:repeat(3,1fr);gap:8px}
+#moods span{background:var(--glass)}
+#moods input:checked+span{background:var(--text);color:var(--dark);font-weight:600}
+#spin{min-height:60px;border-radius:14px;background:var(--accent,#f0b494);color:var(--dark);font-size:18px;font-weight:600;transition:background .6s,transform .15s}
+#spin:active:enabled{transform:scale(.985)}
+button:disabled{opacity:.5;cursor:default}
+label input:focus-visible+span,button:focus-visible,a:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+@media(hover:hover){label:hover span{color:var(--text)}#spin:hover:enabled{background:var(--text)}}
+#status,#links{font-size:14px;color:var(--soft)}
+#links{display:flex;justify-content:space-between;margin-top:-8px}
+#links>*{min-height:44px;display:inline-flex;align-items:center;color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+
+/* Wide: the title fills the left, controls sit on the right */
+@media(min-width:860px){
+  #art{width:calc(100% - 420px);height:100%;-webkit-mask-image:none;mask-image:none}
+  main{display:grid;grid-template:auto 1fr/minmax(0,1fr) 356px;column-gap:88px;padding:32px}
+  #board{grid-area:2/1;padding-bottom:12px}
+  #title{font-size:calc(var(--size,48px)*1.6)}
+  #controls{grid-area:1/2/3/3;align-content:end}
+}
+@media(prefers-reduced-motion:reduce){*,:root{transition:none!important}}

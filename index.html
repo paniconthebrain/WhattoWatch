@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What to watch today</title>
+<meta name="claude:search" content="A random picker that chooses one movie, series or anime from the viewer's own watchlist spreadsheet in Google Sheets. Filter by type and by mood, then press Spin again for another title. Each title appears in large type over its own warm light behind fluted glass, on a dark screen. Also: what to watch, movie roulette, watchlist spinner.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="art" aria-hidden="true"></canvas>
+<main>
+  <h1>What to watch today</h1>
+  <section id="board" aria-live="polite" aria-busy="true">
+    <p id="kind" hidden></p>
+    <h2 id="title">Opening your list</h2>
+    <p id="genre"></p>
+    <p id="note" hidden></p>
+    <button id="fix" type="button" hidden></button>
+  </section>
+  <section id="controls">
+    <fieldset id="types"><legend>Type</legend></fieldset>
+    <fieldset id="moods"><legend>Mood</legend></fieldset>
+    <button id="spin" type="button" disabled>Spin again</button>
+    <p id="status" role="status"></p>
+    <p id="links">
+      <a id="sheet" href="https://docs.google.com/spreadsheets/">Open my sheet</a>
+      <button id="reload" type="button" disabled>Reload from sheet</button>
+    </p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="picker.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
