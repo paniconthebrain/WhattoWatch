@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>What to watch today</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://api.themoviedb.org https://graphql.anilist.co https://script.google.com https://script.googleusercontent.com; img-src 'self' https://image.tmdb.org https://s4.anilist.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://graphql.anilist.co; img-src 'self' https://image.tmdb.org https://s4.anilist.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,8 +17,7 @@
   <div id="bands"></div>
   <footer>
     <p id="status" role="status"></p>
-    <button id="reload" type="button">Reload my list</button>
-    <button id="settings" type="button">Settings</button>
+    <button id="open" type="button">See and edit my list</button>
   </footer>
 </main>
 
@@ -34,28 +33,34 @@
     <p id="note" hidden><b></b><span></span></p>
   </div>
   <div id="actions">
-    <button id="add" class="big line" type="button" hidden>Add to my list</button>
+    <button id="add" class="big line" type="button" hidden></button>
     <button id="spin" class="big" type="button">Spin again</button>
-    <button id="back" type="button">Change how I feel</button>
+    <div id="links">
+      <button id="seen" type="button" hidden>Seen it already</button>
+      <button id="back" type="button">Change how I feel</button>
+    </div>
   </div>
 </section>
 
-<section id="setup" aria-label="Settings" hidden>
-  <h2>Connect your list and the free services</h2>
-  <form id="form" autocomplete="off">
-    <label for="link">Link to my sheet</label>
-    <p>The web app link you got from Apps Script in your Google Sheet. Keep it private.</p>
-    <input id="link" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false">
-    <label for="key">TMDB key, for new movies and series</label>
-    <p>Free, from themoviedb.org under Settings, API. New anime works without it.</p>
-    <input id="key" type="text" placeholder="Paste the key" spellcheck="false" autocapitalize="off">
-    <p id="result" role="status"></p>
-    <button id="save" class="big" type="submit">Save and check</button>
-  </form>
-  <button id="later" type="button">Not now</button>
-  <p id="credits">Movies and series: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Anime: AniList.</p>
+<section id="list" aria-label="My list" hidden>
+  <div class="bar"><h2>My list</h2><button id="close" type="button">Done</button></div>
+  <label for="find">Find a title, or add one</label>
+  <input id="find" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false">
+  <div id="groups"></div>
+  <div id="extra">
+    <button id="copy" type="button">Save a copy of my list</button>
+    <p><img src="tmdb.svg" alt="The Movie Database (TMDB)">Movies and series: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Anime: AniList.</p>
+  </div>
 </section>
+
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <p id="ask-kind"></p>
+  <div id="choices"></div>
+  <div class="ends"><button id="remove" type="button">Remove from my list</button><button id="never" type="button">Cancel</button></div>
+</dialog>
 <script src="picker.js"></script>
+<script src="list.js"></script>
 <script src="suggest.js"></script>
 <script src="app.js"></script>
 </body>

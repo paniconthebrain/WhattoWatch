@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the watchlist goes into Android's backup, and to a new phone. -->
+<data-extraction-rules>
+    <cloud-backup><include domain="file" path="list.json" /></cloud-backup>
+    <device-transfer><include domain="file" path="list.json" /></device-transfer>
+</data-extraction-rules>

@@ -1,73 +1,58 @@
 {
   const $ = (id) => document.getElementById(id);
+  const make = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const load = (k, other) => { try { return JSON.parse(localStorage.getItem(k)) ?? other; } catch { return other; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const today = () => new Date().toLocaleDateString("en-CA");
+  const line = (...parts) => parts.filter(Boolean).join(" · ");
 
-  // ---- What the phone remembers
-  let config = load("config", null);          // { link, key }
-  let sheet = load("sheet", null);            // { at, tabs }: the last copy, so the app opens at once and offline
+  // ---- What the phone remembers. The list has a file of its own, which Android backs up.
   const saved = load("state", {});
-  let source = saved.source === "new" ? "new" : "mine";
+  let stored = null;
+  try { stored = JSON.parse(window.Native?.load ? Native.load() : localStorage.getItem("list")); } catch {}
+  List.open(stored, (all) => { const text = JSON.stringify(all); if (window.Native?.save) Native.save(text); else localStorage.setItem("list", text); });
+
+  let source = saved.source || (List.all().length ? "mine" : "new");
   let type = ["All", ...Picker.TABS.map((t) => t.type)].includes(saved.type) ? saved.type : "All";
-  let mood = null, current = null, library = [], problem = "", loading = false, turning = 0, asked = 0;
+  let mood = null, current = null, turning = 0, asked = 0, stocked = false, old = false;
   const seen = new Set();
   const remember = () => store("state", { source, type, mood, pick: current, day: today() });
 
-  const mine = () => library.filter(Picker.left);
-  const fits = (id = mood) => Picker.pool(mine(), type, id);
+  const fits = (id = mood) => Picker.pool(List.all().filter(Picker.left), type, id);
   const feeling = (id) => Picker.MOODS.find((m) => m.id === id);
-
-  function takeSheet() {
-    library = Picker.TABS.flatMap((t) => (sheet?.tabs?.[t.tab]?.length ? Picker.rows(sheet.tabs[t.tab], t.type) : []));
-    Suggest.setup({ library });
-  }
 
   // ---- Home
   const bands = {};
   for (const m of Picker.MOODS) {
-    const b = document.createElement("button"), name = document.createElement("span"), more = document.createElement("small"), n = document.createElement("b");
-    b.type = "button"; b.className = "band"; b.id = "feel-" + m.id; b.dataset.mood = m.id;
-    name.className = "name"; name.textContent = m.feel;
-    more.append(m.genres, n);
-    b.append(name, more);
-    b.onclick = () => choose(m.id);
+    const n = make("b"), b = make("button", { type: "button", className: "band", id: "feel-" + m.id, onclick: () => choose(m.id) },
+      make("span", { className: "name", textContent: m.feel }), make("small", {}, m.genres, n));
+    b.dataset.mood = m.id;
     $("bands").append(b);
     bands[m.id] = { b, n };
   }
   function radios(box, name, options, value, change) {
     for (const [id, label] of options) {
-      const l = document.createElement("label"), r = document.createElement("input"), s = document.createElement("span");
-      Object.assign(r, { type: "radio", name, id: name + "-" + id, value: id, checked: id === value });
-      r.onchange = () => { change(id); remember(); drawHome(); };
-      s.textContent = label;
-      l.append(r, s);
-      $(box).append(l);
+      const r = make("input", { type: "radio", name, id: name + "-" + id, value: id, checked: id === value, onchange: () => { change(id); remember(); drawHome(); } });
+      $(box).append(make("label", {}, r, make("span", { textContent: label })));
     }
   }
   radios("sources", "source", [["mine", "My list"], ["new", "Something new"]], source, (v) => (source = v));
   radios("types", "type", [["All", "All"], ["Movie", "Movies"], ["Series", "Series"], ["Anime", "Anime"]], type, (v) => (type = v));
 
   function drawHome() {
-    const list = source === "mine";
+    const mine = source === "mine", all = List.all(), can = !stocked || Suggest.types(type).length;
     for (const m of Picker.MOODS) {
-      const n = list ? fits(m.id).length : 0;
-      bands[m.id].b.disabled = list ? !n : !Suggest.types(type).length;
-      bands[m.id].n.textContent = !list || !library.length ? "" : n ? `${n} ${n === 1 ? "title" : "titles"}` : "none left";
+      const n = mine ? fits(m.id).length : 0;
+      bands[m.id].b.disabled = mine ? !n : !can;
+      bands[m.id].n.textContent = !mine || !all.length ? "" : n ? `${n} ${n === 1 ? "title" : "titles"}` : "none left";
     }
-    let text;
-    if (list && !config?.link) text = "Connect your sheet in Settings to pick from your own list.";
-    else if (!list && !Suggest.types(type).length) text = "New movies and series need a free TMDB key. Add it in Settings.";
-    else if (!list) text = (library.length ? "Picked from what you've watched, and not in your list yet." : "Popular and well rated. Connect your sheet for picks that suit you.") + (type === "All" && !config?.key ? " Anime only until you add a TMDB key." : "");
-    else if (sheet) {
-      const d = new Date(sheet.at), time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      text = (problem ? problem + " Showing the copy from " : "Sheet read at ") + (d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + time) + ".";
-    } else text = problem || "Opening your list";
-    $("status").textContent = text;
-    $("reload").hidden = !config?.link;
-    $("reload").disabled = loading;
-    $("reload").textContent = loading ? "Reloading" : "Reload my list";
+    $("status").textContent = mine
+      ? (all.length ? `${all.filter(Picker.left).length} left to watch, out of ${all.length} titles.` : "Your list is empty. Add titles you want to watch, or start with Something new.")
+      : !can ? "This copy of the app came without movies and series."
+      : old ? "The movies and series here are over six months old. It's time to update the app."
+      : all.some((t) => /^(Watched|Loved it|Rewatch)$/.test(t.status)) ? "Picked from what you've watched, and not in your list yet."
+      : "Popular and well rated. Mark a few titles you loved, and the picks will suit you.";
   }
 
   // ---- The pick
@@ -93,43 +78,47 @@
   $("poster").onerror = () => ($("poster").hidden = true);
   $("note").onclick = () => $("note").classList.remove("clip");
 
+  // The list's own copy of what's on screen, when it has one.
+  const kept = () => current && List.find(current.kept || current.key);
   function drawPick() {
-    const t = current, status = (t.status || "").toLowerCase();
-    if (source === "mine") {
-      const extra = status === "watching" ? "Already started" : status === "rewatch" ? "Rewatch" : "";
-      words({ kind: [t.type, t.year, extra].filter(Boolean).join(" · "), title: t.title, genre: t.genre, note: t.note, label: "Your note" });
-      const only = fits().length < 2;
-      $("spin").disabled = only;
-      $("spin").textContent = only ? "Only this one fits" : "Spin again";
-      $("add").hidden = true;
+    const mine = source === "mine", have = kept(), t = mine ? have || current : current;
+    if (mine) {
+      const extra = { Watching: "Already started", "To watch": "" }[t.status] ?? t.status;
+      words({ kind: line(t.type, t.year, extra), title: t.title, genre: t.genre, note: t.note, label: "Your note" });
+      const others = fits().some((x) => x.key !== t.key);
+      $("spin").disabled = !others;
+      $("spin").textContent = others ? "Spin again" : have && Picker.left(have) ? "Only this one fits" : "None left";
+      $("add").textContent = "I watched it";
+      $("add").disabled = false;
+      $("add").hidden = !have || !Picker.left(have);
+      $("seen").hidden = true;
     } else {
-      words({ kind: [t.type, t.year].filter(Boolean).join(" · "), title: t.title, genre: `${t.short} · ${t.rating.toFixed(1)} out of 10`, poster: t.poster,
+      words({ kind: line(t.type, t.year), title: t.title, genre: line(t.short, `${t.rating.toFixed(1)} out of 10`), poster: t.poster,
         why: t.why ? `Because you watched ${t.why}` : "Popular and well rated", note: t.about, label: "What it's about" });
       $("spin").disabled = false;
       $("spin").textContent = "Spin again";
-      $("add").hidden = !config?.link;
-      $("add").disabled = !!t.added;
-      $("add").textContent = t.added ? "In your list" : "Add to my list";
+      $("add").hidden = false;
+      $("add").disabled = !!have;
+      $("add").textContent = have ? "In your list" : "Add to my list";
+      $("seen").hidden = !!have;
     }
     ground(mood === "any" ? Picker.moodOf(t) : mood);
   }
 
   function trouble(e) {
     const say = {
-      offline: navigator.onLine === false ? ["You're offline", "Connect to the internet, then try again."] : ["Can't reach the service", "Check your connection. If other sites work, your internet provider may be blocking it."],
-      key: ["TMDB refused the key", "Check it in Settings."],
-      nokey: ["Add a TMDB key", "New movies and series need a free key, in Settings."],
-      busy: ["Too many spins", "The free service needs a minute. Then try again."],
-      empty: ["Nothing new here", "You've seen every suggestion for this feeling. Try another one."],
+      offline: navigator.onLine === false ? ["You're offline", "New anime needs the internet. Movies and series don't."] : ["Can't reach the service", "New anime comes from AniList, which didn't answer. Check your connection, then try again."],
+      busy: ["Too many spins", "The free anime service needs a minute. Then try again."],
+      empty: ["Nothing new here", "You've seen every suggestion for this feeling. Try again to start over, or pick another feeling."],
     }[e.code] || ["The service didn't answer", "Try again in a moment."];
-    words({ title: say[0], note: say[1], label: "" });
+    words({ title: say[0], note: say[1] });
     if (e.code === "empty") Suggest.forget();
-    $("add").hidden = true;
+    $("add").hidden = $("seen").hidden = true;
     $("spin").disabled = false;
     $("spin").textContent = "Try again";
   }
 
-  // Picks the next title: at once from the list, or from the free services with a short wait.
+  // Picks the next title: at once from the list, or with a short wait when it is something new.
   async function turn(first) {
     const ask = ++asked, wait = calm.matches || first ? 0 : 210;
     if (!first) { document.body.classList.add("turning"); $("pick").scrollTo({ top: 0 }); }
@@ -141,9 +130,9 @@
       return;
     }
     $("spin").disabled = true;
-    $("add").hidden = true;
+    $("add").hidden = $("seen").hidden = true;
     const slow = setTimeout(() => { if (ask === asked) words({ title: "Finding something for you" }); }, first ? 0 : 500);
-    const [r] = await Promise.all([Suggest.next(type, mood).then((c) => ({ c }), (e) => ({ e })), new Promise((ok) => setTimeout(ok, wait))]);
+    const [r] = await Promise.all([ready.then(() => Suggest.next(type, mood)).then((c) => ({ c }), (e) => ({ e })), new Promise((ok) => setTimeout(ok, wait))]);
     clearTimeout(slow);
     if (ask !== asked || !mood) return;
     if (r.e) { current = null; return trouble(r.e); }
@@ -181,7 +170,6 @@
 
   async function home() {
     const id = mood;
-    if (!id) return;
     asked++;
     clearTimeout(turning);
     document.body.classList.remove("turning");
@@ -195,124 +183,141 @@
     if (!mood) $("pick").hidden = true;
   }
 
-  // ---- The sheet, through its own Apps Script link
-  async function talk(link, body) {
-    let res;
-    // A plain-text body keeps this a simple request, which is all Apps Script answers.
-    try { res = await fetch(link, { ...(body && { method: "POST", body: JSON.stringify(body) }), signal: AbortSignal.timeout?.(25000) }); }
-    catch { throw new Error(navigator.onLine === false ? "You're offline." : "Couldn't reach your sheet. Its link must allow access for Anyone."); }
-    const d = await res.json().catch(() => null);
-    if (!d) throw new Error("That link didn't answer with a list. Use the web app link that ends in /exec.");
-    if (!d.ok) throw new Error(d.error || "Your sheet reported a problem.");
-    return d;
-  }
-  async function readSheet(link) {
-    const d = await talk(link);
-    if (!d.tabs) throw new Error("That link isn't your watchlist.");
-    for (const t of Picker.TABS) Picker.rows(d.tabs[t.tab] || [], t.type); // throws if a tab lost its headings
-    sheet = { at: Date.now(), tabs: d.tabs };
-    store("sheet", sheet);
-    takeSheet();
-  }
-  async function reload() {
-    if (loading || !config?.link) return;
-    loading = true;
+  // ---- Changing the list. Every change also changes what gets suggested.
+  function changed() {
+    Suggest.setup({ library: List.all() });
+    Suggest.learn();
+    if (mood && current) drawPick();
+    if (!$("list").hidden) drawList();
     drawHome();
-    try { await readSheet(config.link); problem = ""; } catch (e) { problem = e.message; }
-    loading = false;
-    drawHome();
-    // Keep the pick on screen unless the sheet now rules it out.
-    if (source !== "mine" || !mood || !current) return;
-    const same = fits().find((t) => t.key === current.key);
-    if (same) { current = same; if (!document.body.classList.contains("turning")) drawPick(); }
-    else if (fits().length) turn();
-    else home();
+  }
+  const note = (c) => (c.why ? `Suggested: like ${c.why}` : "");
+  function take(c, status) {
+    const t = List.add({ type: c.type, title: c.title, year: c.year, genre: c.short || "", status, note: note(c) });
+    if (current && c.key === current.key) { current.kept = t.key; remember(); }
+    changed();
+    return t;
   }
 
-  $("add").onclick = async () => {
-    const t = current;
-    $("add").disabled = true;
-    $("add").textContent = "Adding";
-    try {
-      await talk(config.link, { action: "add", type: t.type, title: t.title, year: t.year, genre: t.short, note: t.why ? `Suggested: like ${t.why}` : "Suggested by the app" });
-      t.added = true;
-      remember();
-      reload();
-    } catch (e) {
-      if (current !== t) return;
-      $("add").disabled = false;
-      $("add").textContent = "Couldn't add. Try again";
+  // Asks how it stands with a title: one from the list, or a suggestion you already know.
+  let subject = null;
+  function ask(t) {
+    subject = t;
+    const have = List.find(t.kept || t.key);
+    $("ask-title").textContent = t.title;
+    $("ask-kind").textContent = line(t.type, t.year, have ? t.genre : t.short) + (have?.note ? `\n${have.note}` : "");
+    $("choices").replaceChildren(...List.STATUSES.map((s) => {
+      const b = make("button", { type: "button", textContent: s, onclick: () => {
+        if (have) { List.set(have.key, { status: s }); changed(); } else take(subject, s);
+        $("ask").close();
+      } });
+      b.setAttribute("aria-pressed", String(have?.status === s));
+      return b;
+    }));
+    $("remove").hidden = !have;
+    $("ask").showModal();
+  }
+  $("remove").onclick = () => {
+    const t = subject;
+    $("ask").close();
+    List.remove(t.key);
+    if (mood && source === "mine" && current?.key === t.key) { if (fits().length) turn(); else home(); }
+    changed();
+  };
+  $("never").onclick = () => $("ask").close();
+  $("ask").onclick = (e) => { if (e.target === $("ask")) $("ask").close(); };
+  $("add").onclick = () => { if (source === "mine") ask(kept()); else take(current, "To watch"); };
+  $("seen").onclick = () => ask(current);
+
+  // ---- The list screen
+  const open = new Set(["To watch"]);
+  let anime = { text: "", found: [] }, waiting = 0;
+  const row = (t, label, tap) => make("button", { type: "button", className: "row", onclick: tap },
+    make("span", {}, t.title, make("small", { textContent: line(t.type, t.year, t.short || t.genre) })), make("b", { textContent: label }));
+
+  function drawList() {
+    const text = $("find").value.trim(), q = Suggest.plain(text), all = [...List.all()].sort((a, b) => a.title.localeCompare(b.title));
+    if (!q) {
+      $("groups").replaceChildren(...List.STATUSES.flatMap((s) => {
+        const of = all.filter((t) => t.status === s);
+        if (!of.length) return [];
+        const box = make("details", { open: open.has(s) }, make("summary", {}, s, make("span", { textContent: of.length })));
+        const fill = () => { if (box.open && box.childElementCount === 1) box.append(...of.map((t) => row(t, "Change", () => ask(t)))); };
+        box.ontoggle = () => { if (box.open) open.add(s); else open.delete(s); fill(); };
+        fill();
+        return [box];
+      }), ...(all.length ? [] : [make("p", { className: "quiet", textContent: "Nothing here yet. Type a title above to add it." })]));
       return;
     }
-    if (current === t) drawPick();
+    const mine = all.filter((t) => Suggest.plain(t.title).includes(q)).slice(0, 30);
+    const add = (c) => () => { take(c, "To watch"); };
+    const fresh = [...Suggest.searchShelves(text), ...(anime.text === q ? anime.found.filter((c) => !List.all().some((t) => t.type === "Anime" && c.names.includes(Suggest.plain(t.title)))) : [])];
+    const own = make("div", {}, ...[["Movie", "Movie"], ["Series", "Series"], ["Anime", "Anime"]].map(([t, label]) =>
+      make("button", { type: "button", textContent: label, onclick: () => { take({ type: t, title: text, year: "" }, "To watch"); } })));
+    const exact = mine.some((t) => Suggest.plain(t.title) === q);
+    $("groups").replaceChildren(
+      ...(mine.length ? [make("p", { className: "head" }, "In your list", make("span", { textContent: mine.length })), ...mine.map((t) => row(t, t.status, () => ask(t)))] : []),
+      ...(fresh.length ? [make("p", { className: "head", textContent: "Not in your list yet" }), ...fresh.map((c) => row(c, "Add", add(c)))] : []),
+      ...(exact ? [] : [make("div", { className: "own" }, `Not there? Add “${text}” yourself as a`, own)]));
+  }
+  $("find").oninput = () => {
+    drawList();
+    clearTimeout(waiting);
+    const text = $("find").value.trim(), q = Suggest.plain(text);
+    // Anime is looked up online, so wait until the typing stops. Without a connection it just isn't listed.
+    if (q.length > 2) waiting = setTimeout(() => Suggest.searchAnime(text).then((found) => { anime = { text: q, found }; if (Suggest.plain($("find").value) === q && !$("list").hidden) drawList(); }, () => {}), 500);
   };
-
-  // ---- Settings
-  function openSetup() {
-    $("link").value = config?.link || "";
-    $("key").value = config?.key || "";
-    $("result").textContent = "";
-    $("later").textContent = config ? "Close" : "Not now";
-    $("setup").hidden = false;
-    $("setup").scrollTop = 0;
+  $("find").onkeydown = (e) => { if (e.key === "Enter") $("find").blur(); };
+  function openList() {
+    $("find").value = "";
+    $("list").hidden = false;
+    $("list").scrollTop = 0;
     $("home").inert = true;
+    drawList();
   }
-  function closeSetup() {
-    if ($("setup").hidden) return false;
-    if (!config) { config = { link: "", key: "" }; store("config", config); if (!library.length) { source = "new"; $("source-new").checked = true; } }
-    $("setup").hidden = true;
+  function closeList() {
+    $("list").hidden = true;
     $("home").inert = false;
-    document.activeElement?.blur();
     drawHome();
-    return true;
+    $("open").focus({ preventScroll: true });
   }
-  $("settings").onclick = openSetup;
-  $("later").onclick = closeSetup;
-  $("form").onsubmit = async (e) => {
-    e.preventDefault();
-    const link = $("link").value.trim(), key = $("key").value.trim(), bad = [];
-    $("save").disabled = true;
-    $("save").textContent = "Checking";
-    $("result").textContent = "";
-    if (link && !/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(link)) bad.push("The sheet link should start with https://script.google.com/macros/s/ and end in /exec.");
-    else if (link) await readSheet(link).catch((x) => bad.push(x.message));
-    Suggest.setup({ key });
-    if (key) await Suggest.checkKey().catch((x) => bad.push(x.code === "key" ? "TMDB doesn't accept that key." : "Couldn't reach TMDB to check the key. Try again."));
-    $("save").disabled = false;
-    $("save").textContent = "Save and check";
-    if (bad.length) { Suggest.setup({ key: config?.key || "" }); $("result").textContent = bad.join("\n"); return; }
-    config = { link, key };
-    store("config", config);
-    if (!link) { sheet = null; localStorage.removeItem("sheet"); takeSheet(); }
-    else if (!saved.source) { source = "mine"; $("source-mine").checked = true; }
-    problem = "";
-    remember();
-    closeSetup();
-  };
+  $("open").onclick = openList;
+  $("close").onclick = closeList;
+  $("copy").onclick = () => { if (window.Native?.share) Native.share(List.text()); else navigator.clipboard?.writeText(List.text()); };
 
   $("spin").onclick = () => turn();
   $("back").onclick = home;
-  $("reload").onclick = reload;
   // Android's Back: true when there was something to close.
-  window.onBack = () => { if (closeSetup()) return true; if (!mood) return false; home(); return true; };
-  addEventListener("keydown", (e) => { if (e.key === "Escape") window.onBack(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && sheet && Date.now() - sheet.at > 600e3) reload(); });
+  window.onBack = () => {
+    if ($("ask").open) $("ask").close();
+    else if (!$("list").hidden) { if ($("find").value) { $("find").value = ""; drawList(); } else closeList(); }
+    else if (mood) home();
+    else return false;
+    return true;
+  };
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("ask").open) window.onBack(); });
 
   // ---- Start
-  Suggest.setup({ key: config?.key || "", shown: load("shown", []), onShown: (list) => store("shown", list.slice(-400)) });
-  takeSheet();
+  ["config", "sheet"].forEach((k) => localStorage.removeItem(k)); // left by version 1.0, which needed a link and a key
+  Suggest.setup({ library: List.all(), shown: load("shown", []), onShown: (list) => store("shown", list.slice(-400)) });
+  const packed = (file) => fetch(file).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const mine = packed("titles.json").then((titles) => {
+    if (titles && List.bring(titles)) {
+      Suggest.setup({ library: List.all() });
+      if (!saved.source) { source = "mine"; $("source-mine").checked = true; }
+    }
+    drawHome();
+  });
+  const ready = Promise.all([mine, packed("catalogue.json").then((c) => { Suggest.stock(c); old = !!c && Date.now() - Date.parse(c.made) > 180 * 864e5; })]).then(() => { stocked = true; drawHome(); });
   drawHome();
   window.Native?.bars(true);
-  if (!config) openSetup();
-  else {
-    const old = saved.day === today() && saved.pick && feeling(saved.mood);
-    const pick = old && (source === "new" ? saved.pick : Picker.pool(mine(), type, saved.mood).find((t) => t.key === saved.pick.key));
-    if (pick) {
-      mood = saved.mood; current = pick; seen.add(pick.key);
-      drawPick();
-      $("pick").hidden = false;
-      $("home").inert = true;
-    }
-    reload();
+
+  const pick = saved.day === today() && saved.pick && feeling(saved.mood)
+    && (source === "new" ? saved.pick.rating && saved.pick : Picker.pool(List.all().filter(Picker.left), type, saved.mood).find((t) => t.key === saved.pick.key));
+  if (pick) {
+    mood = saved.mood; current = pick; seen.add(pick.key);
+    drawPick();
+    $("pick").hidden = false;
+    $("home").inert = true;
   }
 }

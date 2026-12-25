@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -20,6 +22,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
 import java.util.Map;
 
 @RunWith(RobolectricTestRunner.class)
@@ -36,7 +39,7 @@ public class MainActivityTest {
 
     @Test
     public void everyFileThePageNeedsIsPacked() throws Exception {
-        for (String file : new String[] {"index.html", "style.css", "app.js", "suggest.js", "picker.js", "fonts/figtree-latin-wght-normal.woff2"}) {
+        for (String file : new String[] {"index.html", "style.css", "app.js", "suggest.js", "list.js", "picker.js", "titles.json", "tmdb.svg", "fonts/figtree-latin-wght-normal.woff2"}) {
             WebResourceResponse r = web.getWebViewClient().shouldInterceptRequest(web, ask("https://" + MainActivity.HOST + "/" + file));
             assertEquals(file, MainActivity.typeOf(file), r.getMimeType());
             assertTrue(file, r.getData().read() >= 0);
@@ -51,6 +54,30 @@ public class MainActivityTest {
         assertTrue(web.getWebViewClient().shouldOverrideUrlLoading(web, ask("https://example.com/")));
         Intent opened = Shadows.shadowOf(app).getNextStartedActivity();
         assertEquals("https://example.com/", opened.getDataString());
+    }
+
+    @Test
+    public void startsAgainWhenAndroidStopsThePage() {
+        SystemClock.sleep(6000);
+        assertTrue(web.getWebViewClient().onRenderProcessGone(web, null));
+        assertFalse(app.isFinishing());
+    }
+
+    @Test
+    public void theListIsKeptOnThePhone() {
+        MainActivity.Bridge bridge = (MainActivity.Bridge) Shadows.shadowOf(web).getJavascriptInterface("Native");
+        assertNull(bridge.load());
+        assertTrue(bridge.save("{\"items\":[\"Départed\"]}"));
+        assertEquals("{\"items\":[\"Départed\"]}", bridge.load());
+        assertTrue(new File(app.getFilesDir(), "list.json").exists()); // the name the backup rules use
+    }
+
+    @Test
+    public void aCopyGoesToAnotherApp() {
+        ((MainActivity.Bridge) Shadows.shadowOf(web).getJavascriptInterface("Native")).share("Type\tTitle");
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        Intent chooser = Shadows.shadowOf(app).getNextStartedActivity();
+        assertEquals("Type\tTitle", ((Intent) chooser.getParcelableExtra(Intent.EXTRA_INTENT)).getStringExtra(Intent.EXTRA_TEXT));
     }
 
     private static WebResourceRequest ask(String url) {

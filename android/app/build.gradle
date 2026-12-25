@@ -10,8 +10,8 @@ android {
         applicationId "io.github.paniconthebrain.whattowatch"
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -38,9 +38,19 @@ android {
     sourceSets.main.assets.srcDir "$buildDir/shared"
 }
 
-// picker.js is the same file the Claude version uses.
-tasks.register("sharedAssets", Copy) {
+// What gets packed besides the app's own pages:
+// - picker.js, the same file the Claude version uses;
+// - catalogue.json, the movies and series (tools/catalogue.js makes it);
+// - titles.json, the list the app starts with. It is empty unless you build with -Pmine,
+//   which packs private/mylist.json. Never share a copy built that way.
+tasks.register("sharedAssets", Sync) {
+    def mine = project.hasProperty("mine"), empty = "$temporaryDir/titles.json"
+    inputs.property("mine", mine)
+    doFirst { file(empty).text = "[]" }
     from "../../picker.js"
+    from "../private/catalogue.json"
+    if (mine) from("../private/mylist.json") { rename { "titles.json" } }
+    else from(empty)
     into "$buildDir/shared"
 }
 tasks.named("preBuild") { dependsOn "sharedAssets" }

@@ -3,70 +3,69 @@ global.Picker = require("../../picker.js");
 const Suggest = require("../app/src/main/assets/suggest.js");
 
 const row = (type, title, genre, status = "Watched", note = "", year = "2000") => ({ type, title, genre, status, note, year, key: type + title });
-const movie = (id, title, genre_ids, more) => ({ id, title, genre_ids, vote_count: 900, vote_average: 8, release_date: "2010-01-01", overview: "o", poster_path: "/p.jpg", ...more });
-const anime = (id, english, genres, more) => ({ mediaRecommendation: { id, title: { english, romaji: english }, synonyms: [], format: "TV", countryOfOrigin: "JP", startDate: { year: 2012 }, genres, averageScore: 85, popularity: 90000, description: "a<br>b", coverImage: { extraLarge: "https://s4.anilist.co/x.jpg" }, isAdult: false, ...more } });
+const film = (id, title, genres, like = [], more = {}) => [id, title, more.original || "", more.year || "2010", genres, more.rating || 8, "About it", "/p.jpg", like];
+const anime = (id, english, genres, more) => ({ id, title: { english, romaji: english }, synonyms: [], format: "TV", countryOfOrigin: "JP", startDate: { year: 2012 }, genres, averageScore: 85, popularity: 90000, description: "a<br>b", coverImage: { extraLarge: "https://s4.anilist.co/x.jpg" }, isAdult: false, ...more });
+const like = (...a) => ({ mediaRecommendation: anime(...a) });
 let calls;
-function serve(handler) {
+function serve(answer) {
   calls = [];
-  global.fetch = async (url, o = {}) => {
-    calls.push({ url: String(url), ...o });
-    const r = handler(new URL(url), o);
-    if (r instanceof Error) throw r;
-    return { ok: (r.status || 200) < 400, status: r.status || 200, json: async () => r.body };
+  global.fetch = async (url) => {
+    calls.push(String(url));
+    if (answer instanceof Error) throw answer;
+    return { ok: (answer.status || 200) < 400, status: answer.status || 200, json: async () => answer.body };
   };
 }
+function setup(library, catalogue) { Suggest.setup({ library, shown: [] }); Suggest.stock(catalogue); Suggest.learn(); serve(new TypeError("offline")); }
 const drain = async (type, mood, n = 20) => { const out = []; try { for (let i = 0; i < n; i++) out.push(await Suggest.next(type, mood)); } catch (e) { out.end = e.code; } return out; };
 
-test("movies: like what you watched, new to you, in the mood, well rated", async () => {
-  serve((u) => u.pathname.includes("/search/") ? { body: { results: [{ id: 9, title: "Heat", release_date: "1986-01-01" }, { id: 7, title: "Heat", release_date: "1995-12-15" }] } }
-    : u.pathname.endsWith("/7/recommendations") ? { body: { results: [movie(1, "Sicario", [28, 18, 80, 53]), movie(2, "The Départed", [80]), movie(3, "Airplane", [35]), movie(4, "Bad", [80], { vote_average: 4 }), movie(5, "Obscure", [80], { vote_count: 3 })] } }
-    : { body: { results: [] } });
-  Suggest.setup({ key: "k".repeat(32), shown: [], library: [row("Movie", "Heat", "Crime / Thriller", "Watched", "", "1995"), row("Movie", "Departed", "Crime", "Not interested")] });
+test("movies: like what you watched, new to you, in the mood, and offline", async () => {
+  setup([row("Movie", "Heat", "Crime / Thriller", "Watched", "", "1995"), row("Movie", "Departed", "Crime", "Not interested", "", "2010")], { Movie: [
+    film(1, "Heat", [80], [2], { year: "1986" }), film(2, "Wrong Heat", [80]), film(3, "Heat", [80, 53], [4, 5], { year: "1995" }),
+    film(4, "Airplane", [35]), film(5, "Sicario", [28, 18, 80, 53]), film(6, "The Départed", [80])] });
   const got = await drain("Movie", "thriller");
-  assert.deepEqual(got.map((c) => c.title), ["Sicario"]);
-  assert.equal(got.end, "empty");
-  assert.equal(got[0].short, "Crime / Thriller");
+  assert.equal(got[0].title, "Sicario");
   assert.equal(got[0].why, "Heat");
-  assert.ok(calls.every((c) => c.url.includes("api_key=")));
+  assert.equal(got[0].short, "Crime / Thriller");
+  assert.equal(got[0].poster, "https://image.tmdb.org/t/p/w500/p.jpg");
+  assert.ok(!got.some((c) => /Airplane|Départed/.test(c.title)));
+  assert.equal(got.end, "empty");
+  assert.equal(calls.length, 0);
 });
 test("a crime show doesn't come up as an emotional drama", async () => {
-  serve((u) => u.pathname.includes("/search/") ? { body: { results: [{ id: 7, title: "Her", release_date: "2000-01-01" }] } }
-    : { body: { results: [movie(1, "Crimey", [18, 80]), movie(2, "Weepy", [18])] } });
-  Suggest.setup({ key: "k".repeat(32), shown: [], library: [row("Movie", "Her", "Drama")] });
-  assert.deepEqual((await drain("Movie", "drama")).map((c) => c.title), ["Weepy"]);
+  setup([row("Series", "Her", "Drama")], { Series: [film(1, "Her", [18], [1, 2], { year: "2000" }), film(2, "Crimey", [18, 80]), film(3, "Weepy", [18])] });
+  assert.deepEqual((await drain("Series", "drama")).map((c) => c.title), ["Weepy"]);
 });
-test("anime: no key needed, no later seasons of what you have, no adult titles", async () => {
-  serve(() => ({ status: 404, body: { errors: [1], data: { m0: { recommendations: { nodes: [anime(1, "Monster", ["Thriller"]), anime(2, "Death Note Season 2", ["Thriller"]), anime(3, "X", ["Thriller"], { isAdult: true }), anime(4, "Part Two", ["Thriller"], { relations: { edges: [{ relationType: "PREQUEL", node: { type: "ANIME" } }] } }), { mediaRecommendation: null }] } }, Page: { media: [] } } } }));
-  Suggest.setup({ key: "", shown: [], library: [row("Anime", "Death Note", "Thriller / Mystery")] });
+test("anime: no later seasons of what you have, no sequels, no adult titles", async () => {
+  setup([row("Anime", "Death Note", "Thriller / Mystery")], null);
+  // AniList answers 404 with data when one of the searches finds nothing.
+  serve({ status: 404, body: { errors: [1], data: { m0: { recommendations: { nodes: [like(1, "Monster", ["Thriller"]), like(2, "Death Note Season 2", ["Thriller"]), like(3, "X", ["Thriller"], { isAdult: true }), like(4, "Part Two", ["Thriller"], { relations: { edges: [{ relationType: "PREQUEL", node: { type: "ANIME" } }] } }), { mediaRecommendation: null }] } }, Page: { media: [] } } } });
   const got = await drain("All", "thriller");
   assert.deepEqual(got.map((c) => c.title), ["Monster"]);
   assert.equal(got[0].about, "a b");
-  assert.ok(calls.every((c) => c.url === "https://graphql.anilist.co"));
+  assert.ok(calls.every((c) => c === "https://graphql.anilist.co"));
 });
 test("what counts as liked", () => {
-  Suggest.setup({ library: [row("Movie", "A", "Drama"), row("Movie", "B", "Drama", "Watched", "Didn't like it"), row("Movie", "C", "Drama", "Watched", "Favorite, might rewatch later"), row("Movie", "D", "Drama", "Not watched"), row("Movie", "E", "Drama", "Rewatch")] });
-  assert.deepEqual(Suggest._.liked("Movie", "drama").map((x) => x.t.title + x.w), ["A1", "C6", "E2"]);
+  setup([row("Movie", "A", "Drama"), row("Movie", "B", "Drama", "Watched", "Didn't like it"), row("Movie", "C", "Drama", "Loved it"), row("Movie", "D", "Drama", "To watch"), row("Movie", "E", "Drama", "Rewatch"), row("Movie", "F", "Drama", "Rewatch", "Favourite")], null);
+  assert.deepEqual(Suggest._.liked("Movie", "drama").map((x) => x.t.title + x.w), ["A1", "C6", "E2", "F6"]);
 });
-test("with nothing watched it browses popular titles", async () => {
-  serve((u) => ({ body: { results: u.pathname.endsWith("/discover/movie") ? [movie(1, "Up", [16])] : [] } }));
-  Suggest.setup({ key: "k".repeat(32), shown: [], library: [] });
-  assert.equal((await Suggest.next("Movie", "animation")).why, "");
+test("an empty list gets well rated titles, and All still works without a connection", async () => {
+  setup([], { Movie: [film(1, "Up", [16]), film(2, "Meh", [16], [], { rating: 6.5 })] });
+  const got = await drain("All", "animation");
+  assert.deepEqual(got.map((c) => c.title), ["Up"]);
+  assert.equal(got[0].why, "");
+  assert.equal(got.end, "offline");
 });
 test("problems are told apart", async () => {
-  const code = async (type, r) => { serve(() => r); Suggest.setup({ library: [] }); return Suggest.next(type, "any").then(() => "none", (e) => e.code); };
-  Suggest.setup({ key: "k".repeat(32), shown: [] });
-  assert.equal(await code("Movie", new TypeError("x")), "offline");
-  assert.equal(await code("Movie", { status: 401, body: {} }), "key");
-  assert.equal(await code("Anime", { status: 429, body: {} }), "busy");
-  assert.equal(await code("Anime", { status: 500, body: null }), "service");
-  Suggest.setup({ key: "" });
-  assert.equal(await code("Movie", {}), "nokey");
+  const code = async (answer) => { setup([], null); serve(answer); return Suggest.next("Anime", "any").then(() => "none", (e) => e.code); };
+  assert.equal(await code(new TypeError("x")), "offline");
+  assert.equal(await code({ status: 429, body: {} }), "busy");
+  assert.equal(await code({ status: 500, body: null }), "service");
   assert.deepEqual(Suggest.types("All"), ["Anime"]);
 });
-test("a long TMDB token goes in a header, not the address", async () => {
-  serve(() => ({ body: {} }));
-  Suggest.setup({ key: "e".repeat(200) });
-  await Suggest.checkKey();
-  assert.ok(!calls[0].url.includes("eee"));
-  assert.match(calls[0].headers.Authorization, /^Bearer e+$/);
+test("finding a title to add", async () => {
+  setup([row("Movie", "Heat", "Crime", "Watched", "", "1995"), row("Anime", "Naruto", "Action")], { Movie: [film(1, "Heat", [80], [], { year: "1995" }), film(2, "In the Heat of the Night", [80]), film(3, "Heathers", [35])], Series: [film(4, "The Heat", [80])] });
+  assert.deepEqual(Suggest.searchShelves("heat").map((c) => c.title), ["The Heat", "Heathers", "In the Heat of the Night"]);
+  assert.deepEqual(Suggest.searchShelves("h"), []);
+  serve({ body: { data: { Page: { media: [anime(1, "Naruto", ["Action"]), anime(2, "Naruto Shippuden", ["Action"], { averageScore: 60 })] } } } });
+  assert.deepEqual((await Suggest.searchAnime("naruto")).map((c) => c.title), ["Naruto Shippuden"]);
 });

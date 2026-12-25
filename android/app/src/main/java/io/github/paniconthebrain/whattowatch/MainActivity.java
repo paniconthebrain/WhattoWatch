@@ -7,9 +7,13 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.util.AtomicFile;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -17,7 +21,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 /** Shows the app's own pages, which are packed inside it, in a full-screen web view. */
@@ -27,11 +34,13 @@ public class MainActivity extends Activity {
     static final String START = "https://" + HOST + "/index.html";
 
     private WebView web;
+    private long started;
     private String insets = "";
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        started = SystemClock.elapsedRealtime();
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#fdf3ea"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -90,8 +99,45 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** What the page may ask of the phone: only the colour of the status bar icons. */
-    private class Bridge {
+    /** What the page may ask of the phone. Only the app's own page can ever load here. */
+    class Bridge {
+        private final AtomicFile list = new AtomicFile(new File(getFilesDir(), "list.json"));
+
+        /** The watchlist, or nothing on the first start. */
+        @JavascriptInterface
+        public String load() {
+            try {
+                return new String(list.readFully(), StandardCharsets.UTF_8);
+            } catch (IOException none) {
+                return null;
+            }
+        }
+
+        /** Replaces the file in one go, so a crash halfway leaves the old list. */
+        @JavascriptInterface
+        public boolean save(String text) {
+            FileOutputStream out = null;
+            try {
+                out = list.startWrite();
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+                list.finishWrite(out);
+                return true;
+            } catch (IOException full) {
+                if (out != null) list.failWrite(out);
+                Log.e("WhatToWatch", "The list couldn't be saved", full);
+                return false;
+            }
+        }
+
+        /** Hands a copy of the list to an app the user picks. */
+        @JavascriptInterface
+        public void share(String text) {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "My watchlist").putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> startActivity(Intent.createChooser(send, null)));
+        }
+
+        /** Dark or light icons in the status bar. */
         @JavascriptInterface
         @SuppressWarnings("deprecation")
         public void bars(boolean darkIcons) {
@@ -124,6 +170,15 @@ public class MainActivity extends Activity {
             view.evaluateJavascript(insets, null);
         }
 
+        /** Android may stop the page to free memory. Without this the whole app would close. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            boolean justStarted = SystemClock.elapsedRealtime() - started < 5000;
+            if (justStarted) finish(); // starting again would only go round in circles
+            else recreate();
+            return true;
+        }
+
         /** Anything that isn't the app itself opens in the browser. */
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -144,6 +199,8 @@ public class MainActivity extends Activity {
         if (path.endsWith(".html")) return "text/html";
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".js")) return "text/javascript";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".woff2")) return "font/woff2";
         return "text/plain";
     }

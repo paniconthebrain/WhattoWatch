@@ -8,3 +8,6 @@ android/local.properties
 *.keystore
 *.jks
 *.apk
+
+# Titles packed into a build: your own list, and the TMDB catalogue
+android/private/
