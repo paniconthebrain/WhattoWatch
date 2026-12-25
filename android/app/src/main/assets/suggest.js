@@ -1,11 +1,7 @@
 // "Something new": titles like the ones you watched. Movies and series come from a catalogue packed
-// with the app (made from TMDB by tools/catalogue.js), anime live from AniList. Neither needs a key.
+// with the app (made by tools/catalogue.js), anime live from AniList. Neither needs an account or a key.
 const Suggest = (() => {
   const ANILIST = "https://graphql.anilist.co";
-  const GENRES = {
-    Movie: { 28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance", 878: "Sci-Fi", 53: "Thriller", 10752: "War", 37: "Western" },
-    Series: { 10759: "Action", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family", 10762: "Kids", 9648: "Mystery", 10765: "Sci-Fi", 10768: "War", 37: "Western" },
-  };
   const ANIME = { thriller: ["Thriller", "Mystery", "Psychological"], chill: ["Comedy", "Romance", "Slice of Life"], action: ["Action", "Sci-Fi", "Adventure"], drama: ["Drama"] };
   const MEDIA = "id title{romaji english} synonyms format countryOfOrigin startDate{year} genres averageScore popularity description(asHtml:false) coverImage{extraLarge} isAdult relations{edges{relationType node{type}}}";
 
@@ -14,6 +10,7 @@ const Suggest = (() => {
   // Dark genres first, so the same mood rules work here as in the list.
   const inOrder = (genres) => [...genres.filter((g) => DARK.test(g)), ...genres.filter((g) => !DARK.test(g))];
 
+  const plains = new WeakMap(), nameOf = (t) => plains.get(t) || (plains.set(t, plain(t.title)), plains.get(t));
   let library = [], shown = new Set(), queues = {}, tried = {}, onShown = () => {};
   let shelves = { Movie: null, Series: null }; // from the catalogue, most voted first
 
@@ -32,18 +29,18 @@ const Suggest = (() => {
   }
 
   // ---- One shape for both sources
-  function make(type, id, title, others, year, genres, rating, about, poster) {
-    const all = inOrder(genres);
-    return { type, key: id, title, names: [title, ...others].filter(Boolean).map(plain), year: String(year || ""), genre: all.join(" / "), short: all.slice(0, 2).join(" / "),
-      rating, about: about || "", poster: String(poster).startsWith("https://") ? poster : "", why: "", note: "", status: "" };
+  function make(type, key, title, names, year, genre, rating, score, about, poster, source) {
+    return { type, key, title, names: [plain(title), ...names], year: String(year || ""), genre, short: genre.split(" / ").slice(0, 2).join(" / "),
+      rating, score, about: about || "", poster: poster || "", source, why: "", note: "", status: "" };
   }
-  // Rows are [id, title, original title or "", year, genre ids, rating, overview, poster path, places of similar titles].
+  // Rows are [title, other names (already plain), year, genre, rating, score in words, about, poster, page, places of similar titles, place of the one it follows].
   function stock(catalogue) {
     for (const type of ["Movie", "Series"]) {
-      const rows = catalogue?.[type];
+      const rows = catalogue?.[type], movie = type === "Movie";
       shelves[type] = rows?.length ? rows.map((r) => ({
-        ...make(type, (type === "Movie" ? "m" : "s") + r[0], r[1], [r[2]], r[3], r[4].map((g) => GENRES[type][g]).filter(Boolean), r[5], r[6], r[7] ? "https://image.tmdb.org/t/p/w500" + r[7] : ""),
-        like: r[8] || [],
+        ...make(type, (movie ? "m:" : "s:") + r[8], r[0], r[1] || [], r[2], r[3], r[4], r[5], r[6], r[7] && "https://static.tvmaze.com/uploads/images/original_untouched/" + r[7],
+          typeof r[8] === "string" ? ["Wikipedia", "https://en.wikipedia.org/wiki/" + encodeURIComponent(r[8].replace(/ /g, "_"))] : ["TVmaze", "https://www.tvmaze.com/shows/" + r[8]]),
+        like: r[9] || [], after: r[10] ?? -1,
       })) : null;
     }
     queues = {};
@@ -56,15 +53,22 @@ const Suggest = (() => {
       if (m.relations?.edges?.some((e) => e.relationType === "PREQUEL" && e.node?.type === "ANIME")) return null;
     }
     const text = String(m.description || "").replace(/<[^>]*>/g, " ").replace(/\(Source:[^)]*\)/gi, "").replace(/\s+/g, " ").trim();
-    return make("Anime", "a" + m.id, m.title.english || m.title.romaji, [m.title.romaji, ...(m.synonyms || [])], m.startDate?.year, m.genres || [], (m.averageScore || 0) / 10, text, m.coverImage?.extraLarge || "");
+    const rating = (m.averageScore || 0) / 10, poster = m.coverImage?.extraLarge || "";
+    return make("Anime", "a" + m.id, m.title.english || m.title.romaji, [m.title.romaji, ...(m.synonyms || [])].filter(Boolean).map(plain), m.startDate?.year, inOrder(m.genres || []).join(" / "), rating,
+      rating ? `${rating.toFixed(1)} out of 10` : "", text, poster.startsWith("https://") ? poster : "", ["AniList", "https://anilist.co/anime/" + m.id]);
   }
 
   // ---- What you already have, and what you liked
+  const WATCHED = /^(Watched|Loved it|Rewatch)$/;
+  // An anime film may be in the list as a movie, so other types count too when the year agrees.
+  const same = (t, c) => c.names.includes(nameOf(t)) && (t.type === c.type ? !t.year || !c.year || Math.abs(t.year - c.year) <= 2 : !!t.year && Math.abs(t.year - c.year) <= 1);
+  // A sequel makes no sense before the one it follows. -1: it follows nothing, -2: something the catalogue doesn't have.
+  const early = (c) => c.after < -1 || (c.after >= 0 && !library.some((t) => WATCHED.test(t.status) && same(t, shelves[c.type][c.after])));
   function isMine(c) {
     return library.some((t) => {
-      if (t.type !== c.type) return false;
-      const mine = plain(t.title);
-      if (c.type !== "Anime") return c.names.includes(mine) && !(t.year && c.year && Math.abs(t.year - c.year) > 2);
+      if (same(t, c)) return true;
+      if (c.type !== "Anime" || t.type !== "Anime") return false;
+      const mine = nameOf(t);
       // Later seasons of an anime you have aren't new: "Attack on Titan Season 2".
       return c.names.some((n) => n === mine || (mine.length > 3 && n.startsWith(mine + " ")) || (mine.length > 9 && n.endsWith(" " + mine)));
     });
@@ -88,9 +92,9 @@ const Suggest = (() => {
   function similarShelf(type, seeds) {
     const shelf = shelves[type];
     return seeds.flatMap((s) => {
-      const name = plain(s.title), same = shelf.filter((c) => c.names.includes(name));
-      const hit = same.find((c) => Math.abs(c.year - s.year) <= 1) || (!s.year && same[0]);
-      return hit ? hit.like.map((i) => shelf[i] && { ...shelf[i], why: s.title }) : [];
+      const hits = shelf.filter((c) => same(s, c)), off = (c) => Math.abs(c.year - s.year);
+      const hit = s.year ? hits.sort((a, b) => off(a) - off(b))[0] : hits[0];
+      return hit ? hit.like.map((i, n) => shelf[i] && { ...shelf[i], why: s.title, near: 1.5 - n / 14 }) : [];
     });
   }
   async function similarAnime(seeds) {
@@ -99,7 +103,8 @@ const Suggest = (() => {
     return seeds.flatMap((s, i) => (data["m" + i]?.recommendations?.nodes || []).map((n) => { const c = fromAnilist(n.mediaRecommendation); return c && { ...c, why: s.title }; }));
   }
   async function browse(type, moodId) {
-    if (type !== "Anime") return shelves[type].filter((c) => c.rating >= 7);
+    // The catalogue starts with the best known titles.
+    if (type !== "Anime") return shelves[type].map((c, i) => ({ ...c, near: 1 / (1 + i / 300) })).filter((c) => c.rating >= 7);
     const by = ANIME[moodId], p = 1 + Math.floor(Math.random() * 5);
     const data = await anilist(`query($p:Int${by ? ",$g:[String]" : ""}){Page(page:$p,perPage:40){media(type:ANIME,isAdult:false,sort:POPULARITY_DESC${by ? ",genre_in:$g" : ""}){${MEDIA}}}}`, by ? { p, g: by } : { p });
     return (data.Page?.media || []).map((m) => fromAnilist(m));
@@ -107,15 +112,17 @@ const Suggest = (() => {
 
   async function fill(type, moodId) {
     const id = type + "|" + moodId, mood = Picker.MOODS.find((m) => m.id === moodId);
+    // Nobody asks to be cheered up by a war romance.
+    const sad = (c) => moodId === "chill" && /drama|\bwar\b|history/i.test(c.genre) && !/comedy|family|slice of life/i.test(c.genre);
     const good = (list) => {
       const byKey = new Map();
-      for (const c of list) if (c && !shown.has(c.key) && !isMine(c) && mood.test(c)) {
+      for (const c of list) if (c && !shown.has(c.key) && mood.test(c) && !sad(c) && !isMine(c) && !early(c)) {
         const had = byKey.get(c.key);
-        had ? had.times++ : byKey.set(c.key, { ...c, times: 1 });
+        had ? (had.times += c.near || 1) : byKey.set(c.key, { ...c, times: c.near || 1 });
       }
       return [...byKey.values()];
     };
-    const used = (tried[id] ||= new Set()), rounds = type === "Anime" ? 3 : 12;
+    const used = tried[id] || (tried[id] = new Set()), rounds = type === "Anime" ? 3 : 12;
     let found = [], out = [];
     for (let round = 0; round < rounds && out.length < 4; round++) {
       const from = liked(type, moodId).filter((x) => !used.has(x.t.key));
@@ -126,8 +133,9 @@ const Suggest = (() => {
       out = good(found);
     }
     for (let i = 0; i < (type === "Anime" ? 3 : 1) && !out.length; i++) out = good(await browse(type, moodId));
-    // Better rated and more often recommended titles come earlier, with some luck.
-    queues[id] = draw(out.map((t) => ({ t, w: (t.rating - 5) ** 2 * t.times })), 12);
+    // Better rated, closer, newer and more often recommended titles come earlier, with some luck.
+    const age = (t) => (t.year >= 1990 ? 1 : t.year >= 1970 ? 0.6 : 0.3);
+    queues[id] = draw(out.map((t) => ({ t, w: Math.max(0.5, (t.rating || 6.5) - 5) ** 2 * t.times * age(t) })), 12);
   }
 
   const types = (type) => (type === "All" ? ["Movie", "Series", "Anime"] : [type]).filter((t) => t === "Anime" || shelves[t]);

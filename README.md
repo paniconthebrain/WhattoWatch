@@ -8,17 +8,17 @@ Asks how you want to feel tonight, then picks one title. There are two versions:
 ## The Android app
 
 - **My list** picks from the titles marked To watch, Watching or Rewatch. After a pick, "I watched it" updates the list. "See and edit my list" finds, adds and changes titles.
-- **Something new** starts from titles marked Watched, Loved it or Rewatch, and skips everything already in the list. Loved it counts for more.
-- Movies and series come from a catalogue packed inside the app, so they work offline. It is made from TMDB, whose terms allow keeping a copy for six months, so build a fresh one at least that often. Anime comes live from AniList.
+- **Something new** starts from titles marked Watched, Loved it or Rewatch, and skips everything already in the list. Loved it counts for more. A sequel only comes up once you've seen the one before it.
+- Movies and series come from a catalogue packed inside the app, so they work offline: about 5,600 movies and 4,000 series, each with the titles most like it. Anime comes live from AniList. None of it needs an account or a key.
 - The list is a file on the phone. Android's own backup includes it, and "Save a copy of my list" shares it as text that pastes into a spreadsheet.
 
 ## Building it
 
-    TMDB_TOKEN=... node tools/catalogue.js       # makes android/private/catalogue.json
-    node --test                                  # picker, list and suggestions
+    node tools/catalogue.js                      # makes android/private/catalogue.json
+    node --test                                  # picker, list, suggestions and catalogue
     cd android && gradle testReleaseUnitTest assembleRelease
 
-The first step needs a free TMDB account. Its API Read Access Token is used only on your computer and never goes into the app.
+The first step downloads about half an hour's worth of open data, mostly waiting for Wikipedia's limit on anonymous requests. It continues where it stopped if it is interrupted.
 
 This build starts with an empty list, so it is the one to share. `gradle assembleRelease -Pmine` also packs `android/private/mylist.json`, a list to start with: `[{"type", "title", "year", "genre", "status", "note"}]`. Don't share that one. Updates never overwrite the list on a phone.
 
@@ -32,8 +32,10 @@ Tabs `MovieWatchlist`, `SeriesWatchlist` and `AnimeWatchlist`, with headings SN,
 
 - `picker.js`: which rows count, what each feeling means, how a title is chosen. Both versions use it.
 - `android/app/src/main/assets/`: the app's screens. `list.js` keeps the watchlist, `suggest.js` finds something new.
-- `tools/catalogue.js`: collects the movies and series from TMDB.
+- `tools/collect.js` downloads the open data, `tools/catalogue.js` works out what is alike.
 - `android/app/src/main/java/`: the Android shell around them.
 - `index.html`, `style.css`, `app.js`, `config.example.js`: the Claude page. It needs the `mcp` capability with the server `Google Sheets` and the tool `get_values`, and a `config.js` with the sheet ID.
 
-Movie and series data: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Anime data: AniList. Fonts: Young Serif and Figtree, under the SIL Open Font License.
+## Sources and licences
+
+Movies: [Wikipedia](https://en.wikipedia.org/) (CC BY-SA 4.0) and [Wikidata](https://www.wikidata.org/) (CC0). Series: [TVmaze](https://www.tvmaze.com/) (CC BY-SA 4.0), and Wikipedia for streaming series from South Asia. The catalogue made from them is shortened and rearranged, and is under CC BY-SA 4.0 too. Anime: [AniList](https://anilist.co/). Fonts: Young Serif and Figtree, under the SIL Open Font License.

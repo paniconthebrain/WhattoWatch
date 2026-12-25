@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>What to watch today</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://graphql.anilist.co; img-src 'self' https://image.tmdb.org https://s4.anilist.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://graphql.anilist.co; img-src 'self' https://static.tvmaze.com https://s4.anilist.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,7 +30,7 @@
     </div></div>
     <h2 id="title" tabindex="-1"></h2>
     <p id="genre"></p>
-    <p id="note" hidden><b></b><span></span></p>
+    <p id="note" hidden><b></b><span id="about"></span><a id="from" hidden></a></p>
   </div>
   <div id="actions">
     <button id="add" class="big line" type="button" hidden></button>
@@ -49,7 +49,7 @@
   <div id="groups"></div>
   <div id="extra">
     <button id="copy" type="button">Save a copy of my list</button>
-    <p><img src="tmdb.svg" alt="The Movie Database (TMDB)">Movies and series: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Anime: AniList.</p>
+    <p>Movies come from <a href="https://en.wikipedia.org/">Wikipedia</a> and <a href="https://www.wikidata.org/">Wikidata</a>, series from <a href="https://www.tvmaze.com/">TVmaze</a> and Wikipedia, shortened, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Anime comes from <a href="https://anilist.co/">AniList</a>.</p>
   </div>
 </section>
 

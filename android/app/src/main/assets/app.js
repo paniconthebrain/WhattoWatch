@@ -1,6 +1,7 @@
 {
   const $ = (id) => document.getElementById(id);
   const make = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
+  const put = (id, ...inside) => { $(id).textContent = ""; $(id).append(...inside); };
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const load = (k, other) => { try { return JSON.parse(localStorage.getItem(k)) ?? other; } catch { return other; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -15,7 +16,7 @@
 
   let source = saved.source || (List.all().length ? "mine" : "new");
   let type = ["All", ...Picker.TABS.map((t) => t.type)].includes(saved.type) ? saved.type : "All";
-  let mood = null, current = null, turning = 0, asked = 0, stocked = false, old = false;
+  let mood = null, current = null, turning = 0, asked = 0, stocked = false;
   const seen = new Set();
   const remember = () => store("state", { source, type, mood, pick: current, day: today() });
 
@@ -50,13 +51,12 @@
     $("status").textContent = mine
       ? (all.length ? `${all.filter(Picker.left).length} left to watch, out of ${all.length} titles.` : "Your list is empty. Add titles you want to watch, or start with Something new.")
       : !can ? "This copy of the app came without movies and series."
-      : old ? "The movies and series here are over six months old. It's time to update the app."
       : all.some((t) => /^(Watched|Loved it|Rewatch)$/.test(t.status)) ? "Picked from what you've watched, and not in your list yet."
       : "Popular and well rated. Mark a few titles you loved, and the picks will suit you.";
   }
 
   // ---- The pick
-  function words({ kind = "", title, genre = "", why = "", note = "", label = "", poster = "" }) {
+  function words({ kind = "", title, genre = "", why = "", note = "", label = "", poster = "", from = null }) {
     clearTimeout(turning);
     document.body.classList.remove("turning");
     $("feel").textContent = feeling(mood).feel + (source === "new" ? " · Something new" : "");
@@ -68,7 +68,9 @@
     $("why").textContent = why;
     $("why").hidden = !why;
     $("note").firstElementChild.textContent = label;
-    $("note").lastElementChild.textContent = note;
+    $("about").textContent = note;
+    $("from").hidden = !from;
+    if (from) { $("from").textContent = "More on " + from[0]; $("from").href = from[1]; }
     $("note").hidden = !note;
     $("note").classList.toggle("clip", source === "new");
     $("card").classList.toggle("found", !!poster);
@@ -93,7 +95,7 @@
       $("add").hidden = !have || !Picker.left(have);
       $("seen").hidden = true;
     } else {
-      words({ kind: line(t.type, t.year), title: t.title, genre: line(t.short, `${t.rating.toFixed(1)} out of 10`), poster: t.poster,
+      words({ kind: line(t.type, t.year), title: t.title, genre: line(t.short, t.score), poster: t.poster, from: t.source,
         why: t.why ? `Because you watched ${t.why}` : "Popular and well rated", note: t.about, label: "What it's about" });
       $("spin").disabled = false;
       $("spin").textContent = "Spin again";
@@ -206,7 +208,7 @@
     const have = List.find(t.kept || t.key);
     $("ask-title").textContent = t.title;
     $("ask-kind").textContent = line(t.type, t.year, have ? t.genre : t.short) + (have?.note ? `\n${have.note}` : "");
-    $("choices").replaceChildren(...List.STATUSES.map((s) => {
+    put("choices", ...List.STATUSES.map((s) => {
       const b = make("button", { type: "button", textContent: s, onclick: () => {
         if (have) { List.set(have.key, { status: s }); changed(); } else take(subject, s);
         $("ask").close();
@@ -238,7 +240,7 @@
   function drawList() {
     const text = $("find").value.trim(), q = Suggest.plain(text), all = [...List.all()].sort((a, b) => a.title.localeCompare(b.title));
     if (!q) {
-      $("groups").replaceChildren(...List.STATUSES.flatMap((s) => {
+      put("groups", ...List.STATUSES.flatMap((s) => {
         const of = all.filter((t) => t.status === s);
         if (!of.length) return [];
         const box = make("details", { open: open.has(s) }, make("summary", {}, s, make("span", { textContent: of.length })));
@@ -255,7 +257,7 @@
     const own = make("div", {}, ...[["Movie", "Movie"], ["Series", "Series"], ["Anime", "Anime"]].map(([t, label]) =>
       make("button", { type: "button", textContent: label, onclick: () => { take({ type: t, title: text, year: "" }, "To watch"); } })));
     const exact = mine.some((t) => Suggest.plain(t.title) === q);
-    $("groups").replaceChildren(
+    put("groups",
       ...(mine.length ? [make("p", { className: "head" }, "In your list", make("span", { textContent: mine.length })), ...mine.map((t) => row(t, t.status, () => ask(t)))] : []),
       ...(fresh.length ? [make("p", { className: "head", textContent: "Not in your list yet" }), ...fresh.map((c) => row(c, "Add", add(c)))] : []),
       ...(exact ? [] : [make("div", { className: "own" }, `Not there? Add “${text}” yourself as a`, own)]));
@@ -308,12 +310,12 @@
     }
     drawHome();
   });
-  const ready = Promise.all([mine, packed("catalogue.json").then((c) => { Suggest.stock(c); old = !!c && Date.now() - Date.parse(c.made) > 180 * 864e5; })]).then(() => { stocked = true; drawHome(); });
+  const ready = Promise.all([mine, packed("catalogue.json").then((c) => Suggest.stock(c))]).then(() => { stocked = true; drawHome(); });
   drawHome();
   window.Native?.bars(true);
 
   const pick = saved.day === today() && saved.pick && feeling(saved.mood)
-    && (source === "new" ? saved.pick.rating && saved.pick : Picker.pool(List.all().filter(Picker.left), type, saved.mood).find((t) => t.key === saved.pick.key));
+    && (source === "new" ? saved.pick.source && saved.pick : Picker.pool(List.all().filter(Picker.left), type, saved.mood).find((t) => t.key === saved.pick.key));
   if (pick) {
     mood = saved.mood; current = pick; seen.add(pick.key);
     drawPick();

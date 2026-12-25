@@ -34,7 +34,7 @@ fieldset{border:0;margin:4px 0 0 -10px;padding:0;display:flex}
 #sources span{font-size:17px}
 legend{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 fieldset label{position:relative;cursor:pointer}
-fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+fieldset input{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 fieldset span{display:grid;place-items:center;min-height:46px;padding:0 11px;font-weight:600;border-radius:23px;text-underline-offset:7px;text-decoration-thickness:2.5px}
 fieldset input:checked+span{font-weight:700;text-decoration-line:underline}
 fieldset input:focus-visible+span{outline:3px solid var(--ink)}
@@ -54,7 +54,7 @@ footer{background:var(--ink);color:#ecd5cb;font-size:14px;padding:0 var(--side) 
 footer p{flex:1 1 100%}
 footer button{min-height:44px;display:inline-flex;align-items:center;color:inherit;text-decoration:underline;text-underline-offset:4px}
 
-#pick{position:fixed;inset:0;overflow-y:auto;display:flex;flex-direction:column;padding:calc(24px + var(--top)) var(--side) 0;background:var(--c);color:var(--t);transition:background-color .5s ease,color .5s ease}
+#pick{position:fixed;top:0;right:0;bottom:0;left:0;overflow-y:auto;display:flex;flex-direction:column;padding:calc(24px + var(--top)) var(--side) 0;background:var(--c);color:var(--t);transition:background-color .5s ease,color .5s ease}
 #feel{font-weight:600;font-size:18px}
 #card{margin:auto 0 0;padding:24px 0 26px;font-size:18px;font-weight:600;transition:opacity .2s ease,transform .2s ease}
 .turning #card{opacity:0;transform:translateY(14px)}
@@ -64,18 +64,19 @@ footer button{min-height:44px;display:inline-flex;align-items:center;color:inher
 #spin{flex:none;background:var(--b);color:var(--bt)}
 #spin:disabled,.line:disabled{opacity:.6}
 #top{display:flex;align-items:flex-end;gap:18px}
-#poster{flex:none;height:min(29vh,260px);aspect-ratio:2/3;border-radius:18px;object-fit:cover;box-shadow:0 12px 26px rgb(40 12 20/.28)}
+#poster{flex:none;height:min(29vh,260px);width:calc(min(29vh,260px)*2/3);border-radius:18px;object-fit:cover;box-shadow:0 12px 26px rgb(40 12 20/.28)}
 #poster:not([hidden])~div{padding-bottom:4px}
 .found #title{margin-top:20px}
 #why{margin-top:6px;font-weight:500}
 /* Always in reach, however long the text above is. */
 #actions{position:sticky;bottom:0;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:0 10px;padding:8px 0 calc(6px + var(--bottom));background:var(--c);transition:background-color .5s ease}
 #add[hidden]+#spin{grid-column:1/3}
+#from{display:inline-block;margin-top:6px;padding:6px 0;color:#7a4f50;font-size:14px;font-weight:600}
 #note.clip span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #add{font-size:17px}
 .line{color:var(--t);border:2px solid currentColor}
 
-#list{position:fixed;inset:0;overflow-y:auto;background:var(--cream);padding:calc(20px + var(--top)) var(--side) calc(20px + var(--bottom))}
+#list{position:fixed;top:0;right:0;bottom:0;left:0;overflow-y:auto;background:var(--cream);padding:calc(20px + var(--top)) var(--side) calc(20px + var(--bottom))}
 .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .bar h2{font-size:34px;line-height:1.1}
 #list label{display:block;font-weight:600}
@@ -94,7 +95,7 @@ summary span,.head span{font-weight:600}
 .quiet{padding:12px 0 18px;color:#7a4f50}
 #extra{margin-top:18px;border-top:2px solid var(--ink);padding-top:6px;font-size:14px;color:#7a4f50}
 #close,#copy,.ends button,#links button{min-height:48px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
-#extra img{float:left;width:44px;margin:2px 14px 4px 0}
+#extra a{color:inherit}
 #copy{color:var(--ink);font-size:16px}
 
 dialog{width:min(100% - 32px,440px);max-height:calc(100% - 32px - var(--top) - var(--bottom));margin:auto auto calc(16px + var(--bottom));padding:24px 22px 12px;border:0;border-radius:30px;background:var(--cream);color:var(--ink)}

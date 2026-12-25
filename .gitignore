@@ -9,5 +9,5 @@ android/local.properties
 *.jks
 *.apk
 
-# Titles packed into a build: your own list, and the TMDB catalogue
+# Titles packed into a build: your own list, and the catalogue of movies and series
 android/private/

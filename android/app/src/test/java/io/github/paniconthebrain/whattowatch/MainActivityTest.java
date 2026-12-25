@@ -39,7 +39,7 @@ public class MainActivityTest {
 
     @Test
     public void everyFileThePageNeedsIsPacked() throws Exception {
-        for (String file : new String[] {"index.html", "style.css", "app.js", "suggest.js", "list.js", "picker.js", "titles.json", "tmdb.svg", "fonts/figtree-latin-wght-normal.woff2"}) {
+        for (String file : new String[] {"index.html", "style.css", "app.js", "suggest.js", "list.js", "picker.js", "titles.json", "fonts/figtree-latin-wght-normal.woff2"}) {
             WebResourceResponse r = web.getWebViewClient().shouldInterceptRequest(web, ask("https://" + MainActivity.HOST + "/" + file));
             assertEquals(file, MainActivity.typeOf(file), r.getMimeType());
             assertTrue(file, r.getData().read() >= 0);
